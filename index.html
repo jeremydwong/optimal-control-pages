@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thinking in Optimal Control</title>
+
+<!--
+  Styling derives from the reference stylesheets in styles/reference/
+  (normalize.css, Skeleton, and custom.css). normalize.css + skeleton.css are
+  linked for the base reset and Raleway typography; the palette, .docs-header
+  title, cards, and the light/dark toggle switch are reproduced below and cited
+  back to custom.css. (custom.css isn't linked wholesale: its bare
+  `input { display:none }` / `label { position:absolute }` rules are meant only
+  for its toggle switch and would misstyle anything else added to this page.)
+-->
+<link rel="stylesheet" href="styles/reference/normalize.css">
+<link rel="stylesheet" href="styles/reference/skeleton.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Raleway:wght@300;400;600;700&family=IBM+Plex+Mono:wght@600;700&display=swap" rel="stylesheet">
+
+<style>
+  /* --- palette, from styles/reference/custom.css ------------------------- */
+  :root {
+    --bg:      #242424;   /* custom.css  html { background-color: #242424 } */
+    --surface: #28292c;   /* custom.css  :root { --dark: #28292c }          */
+    --border:  #3d3e42;
+    --text:    #cccccc;   /* custom.css  body { color: #cccccc }            */
+    --muted:   #999999;   /* custom.css  .heading-font-size { color: #999 } */
+    --accent:  rgb(108,159,213);  /* custom.css .navbar background — the blue nav bar */
+    --gold:    #ffc107;   /* custom.css  toggle checked knob gradient       */
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: "Raleway", "HelveticaNeue", Helvetica, Arial, sans-serif;
+    max-width: 780px; margin: 0 auto; padding: 40px 20px 80px; line-height: 1.6;
+  }
+
+  .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+
+  /* .docs-header from custom.css: uppercase, letterspaced, weight 600 */
+  h1.docs-header {
+    text-transform: uppercase; letter-spacing: .2rem; font-weight: 600;
+    font-size: 1.9rem; line-height: 1.15; color: var(--text); margin: 0 0 6px;
+  }
+  h1.docs-header .accent { color: var(--accent); }
+  .sub { color: var(--muted); margin-bottom: 34px; max-width: 62ch; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* cards — custom.css surface + accent-on-hover idiom */
+  .card {
+    display: block; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 22px; margin: 14px 0; transition: border-color .15s;
+  }
+  a.card:hover { border-color: var(--accent); text-decoration: none; }
+  .card .num {
+    color: var(--accent); font-weight: 700; margin-right: 10px;
+    font-family: "IBM Plex Mono", monospace;
+  }
+  .card .t { color: #ececec; font-weight: 600; font-size: 1.08em; }
+  .card .d { color: var(--muted); margin-top: 6px; font-size: .95em; }
+  .planned { opacity: .5; border-style: dashed; }
+  .planned .t { color: #bcbcbc; }
+  .planned .num { color: var(--muted); }
+
+  .note {
+    background: var(--surface); border-left: 3px solid var(--accent);
+    padding: 10px 16px; margin: 26px 0; color: var(--muted); font-size: .93em;
+    border-radius: 0 8px 8px 0;
+  }
+  .foot {
+    margin-top: 44px; color: #777; font-size: .9em;
+    border-top: 1px solid var(--border); padding-top: 18px;
+  }
+
+  /* --- light/dark toggle switch, copied from styles/reference/custom.css -- */
+  .toggle-container { position: relative; height: 22px; width: 44px; flex: 0 0 auto; margin-top: 6px; }
+  .toggle-container input { position: absolute; display: none; width: 0; height: 0; visibility: hidden; }
+  .toggle-container label {
+    position: absolute; width: 40px; height: 20px; left: 1px; top: 50%;
+    transform: translateY(-50%); display: block; background-color: var(--surface);
+    border-radius: 20px; cursor: pointer;
+    box-shadow: inset 0 5px 15px rgba(0,0,0,.4), inset 0 -5px 15px rgba(255,255,255,.4);
+  }
+  .toggle-container label:after {
+    content: ""; width: 18px; height: 18px; position: absolute; top: 1px; left: 1px;
+    background: linear-gradient(180deg, #5a7db8, #486c9a); border-radius: 20px;
+    box-shadow: inset 0 5px 10px rgba(0,0,0,.2);
+  }
+  .toggle-container input:checked + label:after {
+    left: 3px; transform: translateX(100%);
+    background: linear-gradient(180deg, #ffeb3b, #ffc107); /* custom.css checked knob */
+  }
+  .toggle-container label, .toggle-container label:after { transition: .3s; }
+
+  /* light mode — custom.css `body.light-mode` */
+  body.light-mode { background: #ffffff; color: #222; }
+  body.light-mode h1.docs-header { color: #1a1a1a; }
+  body.light-mode .sub, body.light-mode .card .d, body.light-mode .planned .num { color: #666; }
+  body.light-mode .card { background: #f6f7f9; border-color: #e1e1e1; }
+  body.light-mode .card .t { color: #1a1a1a; }
+  body.light-mode .note { background: #f6f7f9; color: #555; }
+  body.light-mode .foot { color: #888; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1 class="docs-header">Thinking in <span class="accent">Optimal Control</span></h1>
+  </div>
+  <div class="toggle-container">
+    <input id="mode-toggle" type="checkbox" aria-label="Toggle light mode">
+    <label for="mode-toggle"></label>
+  </div>
+</div>
+
+<div class="sub">An interactive essay series — from a falling point mass to a six-degree-of-freedom rocket landing.
+Every page is a runnable <a href="https://plutojl.org">Pluto.jl</a> notebook with real solvers behind it.</div>
+
+<a class="card" href="01-anatomy-of-optimal-control.html">
+  <span class="num">01</span><span class="t">The Anatomy of an Optimal Control Problem</span>
+  <div class="d">Landing a 1-D spacecraft with InfiniteOpt.jl: decision variables, dynamics, boundary
+  conditions, path constraints, an objective — and what happens when the objective can't tell
+  solutions apart.</div>
+</a>
+
+<a class="card" href="02-lossless-convexification.html">
+  <span class="num">02</span><span class="t">Nonconvexity and the Lossless Trick</span>
+  <div class="d">Rocket engines can't throttle to zero, so the feasible set grows a hole. A one-variable
+  lift repairs it — losslessly, under fine print you can check in one line. Find the boundary where the
+  check fails.</div>
+</a>
+
+<a class="card" href="03-mars-landing.html">
+  <span class="num">03</span><span class="t">Landing on Mars in 3-DoF</span>
+  <div class="d">The full Blackmore 2013 powered-descent problem: the log-mass trick, glide-slope
+  cones, two independent solution routes that agree to 0.1 kg — and a landing you can fly with
+  sliders.</div>
+</a>
+
+<a class="card" href="04-sixdof-landing.html">
+  <span class="num">04</span><span class="t">Six Degrees of Freedom: When Convexity Runs Out</span>
+  <div class="d">Attitude dynamics are bilinear and no lossless lift exists — so convex optimization
+  becomes the inner loop of successive convexification. Watch it converge iteration by iteration,
+  plus an honest account of every bug that produced "SCvx doesn't converge."</div>
+</a>
+
+<span class="card planned">
+  <span class="num">05</span><span class="t">Free Final Time</span>
+  <div class="d">Planned — fuel(tf) is a curve worth optimizing: wrapping a line search around the
+  convex solver, and when tf can be a decision variable.</div>
+</span>
+
+<span class="card planned">
+  <span class="num">06</span><span class="t">When Discretization Lies</span>
+  <div class="d">Planned — a transcription-diagnostics post-mortem: the full story of the "2.61 gap"
+  that nearly condemned a perfectly good method.</div>
+</span>
+
+<div class="note">▶ Each page has an <b>Edit or run</b> button (top right) that launches the actual
+notebook on the free <a href="https://mybinder.org">Binder</a> service — boot takes several minutes
+and the public infrastructure has good and bad days; the page itself and its sliders work without it.</div>
+
+<div class="foot">
+Built with Pluto.jl, InfiniteOpt.jl, JuMP, Ipopt and Clarabel · re-solved from scratch by CI on every
+commit · <a href="https://github.com/jeremydwong/optimal-control-pages">site source</a> ·
+<a href="https://github.com/jeremydwong/blackmore-opts">research code</a>
+</div>
+
+<script>
+  // custom.css switches the page via `body.light-mode`; add/remove it on toggle.
+  var cb = document.getElementById('mode-toggle');
+  cb.addEventListener('change', function () {
+    document.body.classList.toggle('light-mode', cb.checked);
+  });
+</script>
+</body>
+</html>
